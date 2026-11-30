@@ -34,7 +34,7 @@ async def test_by_ref_lookup_uses_mongodb_index_not_collection_scan(
     col = app_instance.state.mongo_db[DOCUMENTS_COLLECTION]
     explain = await col.find(
         {"client_doc_ref": "partner-ref-001", "user_id": "alice"}
-    ).explain()
+    ).hint("uq_client_doc_ref").explain()
     winning_plan = str(explain["queryPlanner"]["winningPlan"])
     assert "IXSCAN" in winning_plan
     assert "COLLSCAN" not in winning_plan

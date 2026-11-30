@@ -164,7 +164,8 @@ class DocumentRepository:
     ) -> dict[str, Any] | None:
         """Fetch document by external client_doc_ref scoped to owning user_id."""
         return await self._col.find_one(
-            {"client_doc_ref": client_doc_ref, "user_id": user_id}
+            {"client_doc_ref": client_doc_ref, "user_id": user_id},
+            hint="uq_client_doc_ref",
         )
 
     async def get_by_ref_internal(self, client_doc_ref: str) -> dict[str, Any] | None:
