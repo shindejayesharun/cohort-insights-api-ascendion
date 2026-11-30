@@ -1,0 +1,9 @@
+# Use this workspace to collaborate
+workspace:
+  id: 5927bc0c-0cf8-4d7c-8f61-2f6780ecd665
+
+localResources:
+  collections:
+    - ../samples/postman/Cohort_Insights_API.postman_collection.json
+  environments:
+    - ../samples/postman/Cohort_Insights_Local.postman_environment.json
