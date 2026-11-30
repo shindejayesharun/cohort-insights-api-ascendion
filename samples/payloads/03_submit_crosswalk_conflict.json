@@ -1,0 +1,6 @@
+{
+  "user_id": "alice",
+  "title": "Partner CMS Feature Adoption Brief (Conflicting Body)",
+  "content": "Completely different content sent via POST with the same client_doc_ref triggers 409 Conflict.",
+  "client_doc_ref": "cms-article-2026-001"
+}
