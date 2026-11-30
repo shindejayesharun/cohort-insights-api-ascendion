@@ -1,0 +1,31 @@
+$kind: http-request
+description: |-
+  Uses `{{$timestamp}}` so content is unique and bypasses content cache.
+
+  **Key Values**: `status: "queued"`, `content_version: 1`, `cache_hit: false`, `idempotent_replay: false`. Automatically stores `documentId`.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{userAlice}}",
+      "title": "Postman Fresh Cohort Report",
+      "content": "Fresh cohort run {{$timestamp}} analyzing onboarding conversion and multi-stage enrichment."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.collectionVariables.set('documentId', body.document_id);
+      pm.test('Starts queued with version 1 and no cache hit', () => {
+        pm.expect(body.status).to.eql('queued');
+        pm.expect(body.content_version).to.eql(1);
+        pm.expect(body.cache_hit).to.eql(false);
+        pm.expect(body.idempotent_replay).to.eql(false);
+      });
+    language: text/javascript
+order: 1000

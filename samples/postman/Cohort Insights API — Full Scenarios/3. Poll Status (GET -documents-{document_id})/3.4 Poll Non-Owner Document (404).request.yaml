@@ -1,0 +1,15 @@
+$kind: http-request
+description: "`bob` requesting `alice`'s `documentId` gets `404` (indistinguishable from nonexistent IDs)."
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: GET
+headers:
+  X-User-Id: "{{userBob}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Non-owner receives 404', () => pm.response.to.have.status(404));
+      pm.test('Error code is DOCUMENT_NOT_FOUND', () => {
+        pm.expect(pm.response.json().error_code).to.eql('DOCUMENT_NOT_FOUND');
+      });
+    language: text/javascript
+order: 4000

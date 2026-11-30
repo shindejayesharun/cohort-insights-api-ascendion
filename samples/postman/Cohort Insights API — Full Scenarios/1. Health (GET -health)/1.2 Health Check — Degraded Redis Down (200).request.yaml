@@ -1,0 +1,13 @@
+$kind: http-request
+description: |-
+  **Manual Fault Test**: Run `docker compose stop redis` before sending.
+
+  **Expected Key Changes**:
+  - HTTP stays `200 OK` because the API degrades gracefully.
+  - `status` changes to `"degraded"`.
+  - `dependencies.redis.status` becomes `"down"` with error `detail`.
+
+  Restore with `docker compose start redis`.
+url: "{{baseUrl}}/health"
+method: GET
+order: 2000

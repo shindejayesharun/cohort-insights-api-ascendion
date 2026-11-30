@@ -1,0 +1,19 @@
+$kind: http-request
+description: Fills active slot **2 of 3** for `{{rateLimitUser}}`.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{rateLimitUser}}",
+      "title": "RL Doc 2",
+      "content": "Rate limit slot 2 unique content {{$guid}}"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Slot 2 accepted (201)', () => pm.response.to.have.status(201));
+    language: text/javascript
+order: 11000

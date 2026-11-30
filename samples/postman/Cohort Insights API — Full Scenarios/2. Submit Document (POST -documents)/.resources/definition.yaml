@@ -1,0 +1,4 @@
+$kind: collection
+name: 2. Submit Document (POST /documents)
+description: Covers fresh queueing (201), crosswalk (201/200/409), content cache hit (201), identity mismatch (403), validation (422), and rate limiting (429).
+order: 2000

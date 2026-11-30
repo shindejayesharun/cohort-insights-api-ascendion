@@ -1,0 +1,33 @@
+$kind: http-request
+description: |-
+  Poll immediately, at ~15s, and at ~30s after **2.1**.
+
+  **Key Changes Across States**:
+  - `queued` → `processing`: `stages.processing.status = "running"`, `summary: null`, `tags: null`.
+  - `enriching`: `stages.processing.status = "completed"`, `summary` populated (`is_summary_current: true`), `tags: null` (`is_result_current: false`).
+  - `completed`: both stages `"completed"`, `summary` & `tags` match `content_version`, `is_result_current: true`.
+  - `failed` (if ~10% random failure exhausts retries): `stages.<failed_stage>.status = "failed"` with structured `error`; if Stage 2 failed, Stage 1 `summary` is preserved!
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('Provenance invariant holds for every stage', () => {
+        pm.expect(b.provenance.content_version).to.eql(b.content_version);
+        if (b.status === 'completed') {
+          pm.expect(b.provenance.is_result_current).to.eql(true);
+          pm.expect(b.provenance.summary_version).to.eql(b.content_version);
+          pm.expect(b.provenance.tags_version).to.eql(b.content_version);
+          pm.expect(b.summary).to.be.a('string');
+          pm.expect(b.tags).to.be.an('array');
+        } else {
+          pm.expect(b.provenance.is_result_current).to.eql(false);
+          pm.expect(b.tags).to.eql(null);
+        }
+      });
+    language: text/javascript
+order: 1000

@@ -1,0 +1,4 @@
+$kind: collection
+name: 6. List User Documents (GET /users/{user_id}/documents)
+description: Newest-first paginated listing with optional status filter and strict ownership isolation.
+order: 6000

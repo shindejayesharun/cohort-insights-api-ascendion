@@ -1,0 +1,19 @@
+$kind: http-request
+description: "Whitespace `content` and `expected_version: 0` return `422 VALIDATION_ERROR`."
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  X-User-Id: "{{userAlice}}"
+body:
+  type: text
+  content: |-
+    {
+      "content": "   ",
+      "expected_version": 0
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 422', () => pm.response.to.have.status(422));
+    language: text/javascript
+order: 7000

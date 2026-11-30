@@ -1,0 +1,34 @@
+$kind: http-request
+description: |-
+  Replaces content in place without `expected_version`.
+
+  **Key Changes**:
+  - `content_version` increments (`1 → 2`)
+  - `status` resets to `"queued"`
+  - `stages.processing` & `stages.enriching` reset to `"pending"`
+  - `summary: null`, `tags: null`, `provenance.is_result_current: false`
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  X-User-Id: "{{userAlice}}"
+body:
+  type: text
+  content: |-
+    {
+      "content": "Patched cohort content {{$timestamp}}: enterprise retention climbed to 94 percent."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('Version bumped, artifacts cleared, re-queued', () => {
+        pm.expect(b.content_version).to.be.above(1);
+        pm.expect(b.status).to.eql('queued');
+        pm.expect(b.summary).to.eql(null);
+        pm.expect(b.tags).to.eql(null);
+        pm.expect(b.provenance.is_result_current).to.eql(false);
+      });
+    language: text/javascript
+order: 1000

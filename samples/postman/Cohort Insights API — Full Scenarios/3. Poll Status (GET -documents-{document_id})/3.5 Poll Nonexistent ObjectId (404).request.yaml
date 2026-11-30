@@ -1,0 +1,11 @@
+$kind: http-request
+description: Valid 24-hex ObjectId that does not exist → `404 DOCUMENT_NOT_FOUND`.
+url: "{{baseUrl}}/documents/000000000000000000000000"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Missing ObjectId returns 404', () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 5000

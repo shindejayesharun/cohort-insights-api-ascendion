@@ -1,0 +1,17 @@
+$kind: http-request
+description: Defaults to `page=1&page_size=20` sorted newest first `(created_at DESC, _id DESC)`.
+url: "{{baseUrl}}/users/{{userAlice}}/documents"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('Returns items & pagination metadata', () => {
+        pm.expect(b.items).to.be.an('array');
+        pm.expect(b.pagination).to.have.all.keys('page', 'page_size', 'total_items', 'total_pages');
+      });
+    language: text/javascript
+order: 1000

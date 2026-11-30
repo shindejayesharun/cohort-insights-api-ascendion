@@ -1,0 +1,4 @@
+$kind: collection
+name: 1. Health (GET /health)
+description: Verifies MongoDB & Redis connectivity and reports degraded (200) vs unhealthy (503) states.
+order: 1000

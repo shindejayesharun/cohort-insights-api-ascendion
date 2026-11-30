@@ -1,0 +1,31 @@
+$kind: http-request
+name: 4.3 PATCH Active Document Mid-Flight (200, Re-queues & Fences Worker)
+description: |-
+  PATCHes an already-active document (`queued`/`processing`/`enriching`).
+
+  **Key Behavior**:
+  - Does **not** consume an additional Redis rate-limit slot (`SISMEMBER` already true).
+  - Bumps `content_version` so any in-flight worker writing the previous version is rejected by CAS fencing.
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  X-User-Id: "{{userAlice}}"
+body:
+  type: text
+  content: |-
+    {
+      "content": "Mid-flight replacement {{$timestamp}} fencing any older worker lease."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('Re-queued with cleared artifacts', () => {
+        pm.expect(b.status).to.eql('queued');
+        pm.expect(b.summary).to.eql(null);
+        pm.expect(b.tags).to.eql(null);
+      });
+    language: text/javascript
+order: 3000

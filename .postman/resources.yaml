@@ -5,5 +5,6 @@ workspace:
 localResources:
   collections:
     - ../samples/postman/Cohort_Insights_API.postman_collection.json
+    - ../samples/postman/Cohort Insights API — Full Scenarios
   environments:
-    - ../samples/postman/Cohort_Insights_Local.postman_environment.json
+    - ../samples/postman/Cohort Insights API - Local.environment.yaml

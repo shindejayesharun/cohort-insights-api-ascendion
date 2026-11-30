@@ -1,0 +1,18 @@
+$kind: http-request
+description: "`bob` trying to `PATCH` `alice`'s doc gets `404 DOCUMENT_NOT_FOUND`."
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  X-User-Id: "{{userBob}}"
+body:
+  type: text
+  content: |-
+    {
+      "content": "Bob attempting to overwrite Alice doc."
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Non-owner PATCH returns 404', () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 6000

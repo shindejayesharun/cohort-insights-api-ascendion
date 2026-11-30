@@ -1,0 +1,4 @@
+$kind: collection
+name: 3. Poll Status (GET /documents/{document_id})
+description: Covers pipeline states (queued/processing/enriching/completed/failed), provenance verification, missing/invalid auth (401/422), and non-disclosure 404s.
+order: 3000

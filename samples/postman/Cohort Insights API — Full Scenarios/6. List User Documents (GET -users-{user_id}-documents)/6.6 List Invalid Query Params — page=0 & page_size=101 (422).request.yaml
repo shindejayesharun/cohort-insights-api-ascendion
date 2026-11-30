@@ -1,0 +1,15 @@
+$kind: http-request
+description: Out-of-bounds `page`/`page_size` and invalid `status` enum return `422 VALIDATION_ERROR`.
+url: "{{baseUrl}}/users/{{userAlice}}/documents?page=0&page_size=101&status=unknown"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+queryParams:
+  page: "0"
+  page_size: "101"
+  status: unknown
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 422', () => pm.response.to.have.status(422));
+    language: text/javascript
+order: 6000

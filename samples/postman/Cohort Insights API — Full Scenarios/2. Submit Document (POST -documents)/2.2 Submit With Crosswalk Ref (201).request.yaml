@@ -1,0 +1,33 @@
+$kind: http-request
+description: |-
+  Generates a fresh `crosswalkRef` in Pre-request and registers it in the unique partial index `uq_client_doc_ref`.
+
+  **Key Values**: `201 Created`, `client_doc_ref` set, `crosswalkDocId` saved for requests **2.4**, **2.5**, **2.6**, and **5.1**.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{userAlice}}",
+      "title": "Partner CMS Feature Brief",
+      "content": "Weekly active cohorts using automated tag enrichment showed 2.3x higher expansion.",
+      "client_doc_ref": "{{crosswalkRef}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('crosswalkRef', 'postman-cms-' + Date.now());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.collectionVariables.set('crosswalkDocId', body.document_id);
+      pm.test('client_doc_ref echoes input', () => {
+        pm.expect(body.client_doc_ref).to.eql(pm.collectionVariables.get('crosswalkRef'));
+        pm.expect(body.idempotent_replay).to.eql(false);
+      });
+    language: text/javascript
+order: 2000

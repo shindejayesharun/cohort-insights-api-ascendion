@@ -1,0 +1,11 @@
+$kind: http-request
+description: "`bob` attempting to list `alice`'s documents gets `404 DOCUMENT_NOT_FOUND`."
+url: "{{baseUrl}}/users/{{userAlice}}/documents"
+method: GET
+headers:
+  X-User-Id: "{{userBob}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Cross-user list returns 404', () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 5000

@@ -1,0 +1,1807 @@
+{
+  "info": {
+    "_postman_id": "c2da0f20-6f9c-4f1f-97c1-870699233a8a",
+    "name": "Cohort Insights API - Full Scenarios",
+    "description": "Strict Postman v2.1 collection covering all 6 APIs and 34 scenarios.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "userAlice",
+      "value": "alice",
+      "type": "string"
+    },
+    {
+      "key": "userBob",
+      "value": "bob",
+      "type": "string"
+    },
+    {
+      "key": "documentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "crosswalkRef",
+      "value": "postman-cms-ref-001",
+      "type": "string"
+    },
+    {
+      "key": "crosswalkDocId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rateLimitUser",
+      "value": "rate-user-postman",
+      "type": "string"
+    },
+    {
+      "key": "cachedSampleContent",
+      "value": "Enterprise cohort retention climbed 14 percent in Q4 after onboarding workflow automation reduced time-to-value from 11 days to 4 days across mid-market and enterprise accounts.",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health (GET -health)",
+      "item": [
+        {
+          "name": "1.1 Health Check \u2014 OK (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "**Expected**: `200 OK` with `status: \"ok\"` when both MongoDB and Redis respond."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Overall status is ok', () => pm.expect(body.status).to.eql('ok'));",
+                  "pm.test('MongoDB & Redis are up', () => {",
+                  "  pm.expect(body.dependencies.mongodb.status).to.eql('up');",
+                  "  pm.expect(body.dependencies.redis.status).to.eql('up');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Health Check \u2014 Degraded Redis Down (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "**Manual Fault Test**: Run `docker compose stop redis` before sending.\n\n**Expected Key Changes**:\n- HTTP stays `200 OK` because the API degrades gracefully.\n- `status` changes to `\"degraded\"`.\n- `dependencies.redis.status` becomes `\"down\"` with error `detail`.\n\nRestore with `docker compose start redis`."
+          }
+        },
+        {
+          "name": "1.3 Health Check \u2014 Unhealthy MongoDB Down (503)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "**Manual Fault Test**: Run `docker compose stop mongo` before sending.\n\n**Expected Key Changes**:\n- HTTP `503 Service Unavailable`\n- `status` becomes `\"unhealthy\"`\n- `dependencies.mongodb.status` becomes `\"down\"`\n\nRestore with `docker compose start mongo`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Submit Document (POST -documents)",
+      "item": [
+        {
+          "name": "2.1 Submit Fresh Document \u2014 Queued (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Uses `{{$timestamp}}` so content is unique and bypasses content cache.\n\n**Key Values**: `status: \"queued\"`, `content_version: 1`, `cache_hit: false`, `idempotent_replay: false`. Automatically stores `documentId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userAlice}}\",\n  \"title\": \"Postman Fresh Cohort Report\",\n  \"content\": \"Fresh cohort run {{$timestamp}} analyzing onboarding conversion and multi-stage enrichment.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('documentId', body.document_id);",
+                  "pm.test('Starts queued with version 1 and no cache hit', () => {",
+                  "  pm.expect(body.status).to.eql('queued');",
+                  "  pm.expect(body.content_version).to.eql(1);",
+                  "  pm.expect(body.cache_hit).to.eql(false);",
+                  "  pm.expect(body.idempotent_replay).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.10a Rate Limit Setup \u2014 Submit #1 (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Resets `rateLimitUser` to a fresh user and fills active slot **1 of 3**. Run **2.10a \u2192 2.10b \u2192 2.10c \u2192 2.10d** within ~15s.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{rateLimitUser}}\",\n  \"title\": \"RL Doc 1\",\n  \"content\": \"Rate limit slot 1 unique content {{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('rateLimitUser', 'rl-postman-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Slot 1 accepted (201)', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.10b Rate Limit Setup \u2014 Submit #2 (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Fills active slot **2 of 3** for `{{rateLimitUser}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{rateLimitUser}}\",\n  \"title\": \"RL Doc 2\",\n  \"content\": \"Rate limit slot 2 unique content {{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Slot 2 accepted (201)', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.10c Rate Limit Setup \u2014 Submit #3 (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Fills active slot **3 of 3** for `{{rateLimitUser}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{rateLimitUser}}\",\n  \"title\": \"RL Doc 3\",\n  \"content\": \"Rate limit slot 3 unique content {{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Slot 3 accepted (201)', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.10d Rate Limit Exceeded \u2014 Submit #4 (429)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "**Expected**: `429 Too Many Requests` with `Retry-After: 10`, `error_code: \"RATE_LIMIT_EXCEEDED\"`, and `details.max_active_documents: 3`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{rateLimitUser}}\",\n  \"title\": \"RL Doc 4 Blocked\",\n  \"content\": \"Rate limit slot 4 unique content {{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('4th concurrent active doc returns 429', () => pm.response.to.have.status(429));",
+                  "pm.test('Retry-After header present', () => pm.response.to.have.header('Retry-After'));",
+                  "pm.test('Error code is RATE_LIMIT_EXCEEDED', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('RATE_LIMIT_EXCEEDED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Submit With Crosswalk Ref (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Generates a fresh `crosswalkRef` in Pre-request and registers it in the unique partial index `uq_client_doc_ref`.\n\n**Key Values**: `201 Created`, `client_doc_ref` set, `crosswalkDocId` saved for requests **2.4**, **2.5**, **2.6**, and **5.1**.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userAlice}}\",\n  \"title\": \"Partner CMS Feature Brief\",\n  \"content\": \"Weekly active cohorts using automated tag enrichment showed 2.3x higher expansion.\",\n  \"client_doc_ref\": \"{{crosswalkRef}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('crosswalkRef', 'postman-cms-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('crosswalkDocId', body.document_id);",
+                  "pm.test('client_doc_ref echoes input', () => {",
+                  "  pm.expect(body.client_doc_ref).to.eql(pm.collectionVariables.get('crosswalkRef'));",
+                  "  pm.expect(body.idempotent_replay).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Submit Content Cache Hit (201, cache_hit=true)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Submits `cachedSampleContent` with extra leading/trailing spaces under `bob`.\n\n**Precondition**: Run `python samples/seed_scenarios.py` once (or wait for any document with `cachedSampleContent` to reach `completed`).\n\n**Key Changes**:\n- Gets a **new** `document_id` (no `client_doc_ref` provided).\n- `status: \"completed\"` immediately (skips 15\u201335s worker pipeline).\n- `cache_hit: true`, `idempotent_replay: false`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userBob}}\",\n  \"title\": \"Bob Duplicate Copy With Extra Whitespace\",\n  \"content\": \"  {{cachedSampleContent}}  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Cache hit completes immediately', () => {",
+                  "  pm.expect(body.status).to.eql('completed');",
+                  "  pm.expect(body.cache_hit).to.eql(true);",
+                  "  pm.expect(body.idempotent_replay).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Repeat Crosswalk Ref + Same Content \u2014 Idempotent Replay (2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Re-sends the exact same `user_id`, `client_doc_ref`, and `content` from **2.2**.\n\n**Key Changes**:\n- HTTP status changes from `201` to **`200 OK`**.\n- Returns the **exact same `document_id`**.\n- `idempotent_replay` changes to **`true`**.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userAlice}}\",\n  \"title\": \"Partner CMS Feature Brief\",\n  \"content\": \"Weekly active cohorts using automated tag enrichment showed 2.3x higher expansion.\",\n  \"client_doc_ref\": \"{{crosswalkRef}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns same document_id with idempotent_replay=true', () => {",
+                  "  pm.expect(body.document_id).to.eql(pm.collectionVariables.get('crosswalkDocId'));",
+                  "  pm.expect(body.idempotent_replay).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 Repeat Crosswalk Ref + Different Content \u2014 Conflict (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Prevents out-of-order `POST` retries from silently overwriting newer versions.\n\n**Expected**: `409 Conflict` with `error_code: \"CLIENT_DOC_REF_CONFLICT\"`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userAlice}}\",\n  \"title\": \"Partner CMS Feature Brief\",\n  \"content\": \"Modified content sent via POST with an existing client_doc_ref must be rejected.\",\n  \"client_doc_ref\": \"{{crosswalkRef}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Error code is CLIENT_DOC_REF_CONFLICT', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('CLIENT_DOC_REF_CONFLICT');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.6 Crosswalk Ref Owned by Another User \u2014 Conflict (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Different user (`bob`) submitting `alice`'s `client_doc_ref`.\n\n**Expected**: `409 Conflict` without disclosing `alice`'s `document_id` or content.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userBob}}\",\n  \"title\": \"Bob Trying Alice Ref\",\n  \"content\": \"Weekly active cohorts using automated tag enrichment showed 2.3x higher expansion.\",\n  \"client_doc_ref\": \"{{crosswalkRef}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "const body = pm.response.json();",
+                  "pm.test('Does not leak alice document_id', () => {",
+                  "  pm.expect(body.error_code).to.eql('CLIENT_DOC_REF_CONFLICT');",
+                  "  pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('crosswalkDocId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.7 Identity Mismatch Header vs Body (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{userBob}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "When `X-User-Id` is sent on `POST` and differs from `body.user_id`, returns `403 USER_IDENTITY_MISMATCH`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userAlice}}\",\n  \"title\": \"Spoof Attempt\",\n  \"content\": \"Header user mismatches JSON user_id.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is USER_IDENTITY_MISMATCH', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('USER_IDENTITY_MISMATCH');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.8 Validation Error \u2014 Whitespace Title & Content (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Demonstrates validation beyond Pydantic length defaults: whitespace-only `title` and `content` are rejected with `422 VALIDATION_ERROR`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userAlice}}\",\n  \"title\": \"   \",\n  \"content\": \"\\n\\t  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.9 Validation Error \u2014 Unsafe Identifier & Extra Field (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents"
+              ]
+            },
+            "description": "Rejects operator-like `user_id` (`$ne`) and unknown fields (`extra=\"forbid\"`) with `422 VALIDATION_ERROR`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"$ne\",\n  \"title\": \"Valid Title\",\n  \"content\": \"Valid content body.\",\n  \"unexpected_field\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Poll Status (GET -documents-{document_id})",
+      "item": [
+        {
+          "name": "3.1 Poll Owned Document Status & Provenance (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Poll immediately, at ~15s, and at ~30s after **2.1**.\n\n**Key Changes Across States**:\n- `queued` \u2192 `processing`: `stages.processing.status = \"running\"`, `summary: null`, `tags: null`.\n- `enriching`: `stages.processing.status = \"completed\"`, `summary` populated (`is_summary_current: true`), `tags: null` (`is_result_current: false`).\n- `completed`: both stages `\"completed\"`, `summary` & `tags` match `content_version`, `is_result_current: true`.\n- `failed` (if ~10% random failure exhausts retries): `stages.<failed_stage>.status = \"failed\"` with structured `error`; if Stage 2 failed, Stage 1 `summary` is preserved!"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Provenance invariant holds for every stage', () => {",
+                  "  pm.expect(b.provenance.content_version).to.eql(b.content_version);",
+                  "  if (b.status === 'completed') {",
+                  "    pm.expect(b.provenance.is_result_current).to.eql(true);",
+                  "    pm.expect(b.provenance.summary_version).to.eql(b.content_version);",
+                  "    pm.expect(b.provenance.tags_version).to.eql(b.content_version);",
+                  "    pm.expect(b.summary).to.be.a('string');",
+                  "    pm.expect(b.tags).to.be.an('array');",
+                  "  } else {",
+                  "    pm.expect(b.provenance.is_result_current).to.eql(false);",
+                  "    pm.expect(b.tags).to.eql(null);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Poll Missing X-User-Id Header (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Omits `X-User-Id`. Expected: `401 MISSING_CALLER_IDENTITY`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Error code is MISSING_CALLER_IDENTITY', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('MISSING_CALLER_IDENTITY');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Poll Invalid X-User-Id Header (422)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "$invalid"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Invalid identifier format in `X-User-Id` (`$invalid`). Expected: `422 INVALID_CALLER_IDENTITY`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Error code is INVALID_CALLER_IDENTITY', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('INVALID_CALLER_IDENTITY');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Poll Non-Owner Document (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userBob}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "`bob` requesting `alice`'s `documentId` gets `404` (indistinguishable from nonexistent IDs)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Non-owner receives 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error code is DOCUMENT_NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('DOCUMENT_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Poll Nonexistent ObjectId (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/000000000000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "000000000000000000000000"
+              ]
+            },
+            "description": "Valid 24-hex ObjectId that does not exist \u2192 `404 DOCUMENT_NOT_FOUND`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing ObjectId returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 Poll Malformed document_id (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/not-an-object-id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "not-an-object-id"
+              ]
+            },
+            "description": "Malformed ID also returns `404` instead of `500` or leaking ID format rules."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Malformed ObjectId returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Update Document (PATCH -documents-{document_id})",
+      "item": [
+        {
+          "name": "4.1 PATCH In Place \u2014 Bump Version & Reset Artifacts (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Replaces content in place without `expected_version`.\n\n**Key Changes**:\n- `content_version` increments (`1 \u2192 2`)\n- `status` resets to `\"queued\"`\n- `stages.processing` & `stages.enriching` reset to `\"pending\"`\n- `summary: null`, `tags: null`, `provenance.is_result_current: false`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Patched cohort content {{$timestamp}}: enterprise retention climbed to 94 percent.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Version bumped, artifacts cleared, re-queued', () => {",
+                  "  pm.expect(b.content_version).to.be.above(1);",
+                  "  pm.expect(b.status).to.eql('queued');",
+                  "  pm.expect(b.summary).to.eql(null);",
+                  "  pm.expect(b.tags).to.eql(null);",
+                  "  pm.expect(b.provenance.is_result_current).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 PATCH With Stale expected_version \u2014 OCC Conflict (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Send after **4.1** bumped `content_version` to `>= 2`.\n\n**Expected**: `409 Conflict` with `error_code: \"VERSION_CONFLICT\"` and `details.current_version`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Conflicting stale update assuming version 1.\",\n  \"expected_version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "const b = pm.response.json();",
+                  "pm.test('Error code is VERSION_CONFLICT with current_version', () => {",
+                  "  pm.expect(b.error_code).to.eql('VERSION_CONFLICT');",
+                  "  pm.expect(b.details.current_version).to.be.above(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 PATCH Active Document Mid-Flight (200, Re-queues & Fences Wo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "PATCHes an already-active document (`queued`/`processing`/`enriching`).\n\n**Key Behavior**:\n- Does **not** consume an additional Redis rate-limit slot (`SISMEMBER` already true).\n- Bumps `content_version` so any in-flight worker writing the previous version is rejected by CAS fencing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Mid-flight replacement {{$timestamp}} fencing any older worker lease.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Re-queued with cleared artifacts', () => {",
+                  "  pm.expect(b.status).to.eql('queued');",
+                  "  pm.expect(b.summary).to.eql(null);",
+                  "  pm.expect(b.tags).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 PATCH to Cached Content \u2014 Immediate Completion (200, cache",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Patches `documentId` to `cachedSampleContent`.\n\n**Precondition**: `cachedSampleContent` must already be in Redis cache (via `seed_scenarios.py` or a completed run).\n\n**Key Changes**:\n- `status: \"completed\"`, `cache_hit: true`\n- `provenance.summary_version` & `tags_version` equal the new bumped `content_version`!\n- Releases active Redis slot if the document was in-flight.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"{{cachedSampleContent}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('PATCH cache hit completes immediately with stamped provenance', () => {",
+                  "  pm.expect(b.status).to.eql('completed');",
+                  "  pm.expect(b.cache_hit).to.eql(true);",
+                  "  pm.expect(b.provenance.summary_version).to.eql(b.content_version);",
+                  "  pm.expect(b.provenance.tags_version).to.eql(b.content_version);",
+                  "  pm.expect(b.provenance.is_result_current).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 PATCH Missing X-User-Id (401)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Omits `X-User-Id`. Expected: `401 MISSING_CALLER_IDENTITY`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Missing auth header.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.6 PATCH Non-Owner Document (404)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{userBob}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "`bob` trying to `PATCH` `alice`'s doc gets `404 DOCUMENT_NOT_FOUND`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Bob attempting to overwrite Alice doc.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Non-owner PATCH returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.7 PATCH Validation Error \u2014 Whitespace & Version 0 (422)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Whitespace `content` and `expected_version: 0` return `422 VALIDATION_ERROR`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"   \",\n  \"expected_version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Crosswalk Lookup (GET -documents-by-ref-{client_doc_ref})",
+      "item": [
+        {
+          "name": "5.1 Lookup by Ref \u2014 Owner (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/by-ref/{{crosswalkRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "by-ref",
+                "{{crosswalkRef}}"
+              ]
+            },
+            "description": "Resolves via `uq_client_doc_ref` index (`IXSCAN`). Run **2.2** first so `crosswalkRef` exists."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Matches crosswalkRef and crosswalkDocId', () => {",
+                  "  pm.expect(b.client_doc_ref).to.eql(pm.collectionVariables.get('crosswalkRef'));",
+                  "  pm.expect(b.document_id).to.eql(pm.collectionVariables.get('crosswalkDocId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Lookup by Ref \u2014 Non-Owner (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userBob}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/by-ref/{{crosswalkRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "by-ref",
+                "{{crosswalkRef}}"
+              ]
+            },
+            "description": "`bob` looking up `alice`'s `client_doc_ref` gets `404`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Non-owner receives 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Lookup by Ref \u2014 Nonexistent Ref (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/by-ref/does-not-exist-999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "by-ref",
+                "does-not-exist-999"
+              ]
+            },
+            "description": "Unknown `client_doc_ref` returns `404 DOCUMENT_NOT_FOUND`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Nonexistent ref returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Lookup by Ref \u2014 Invalid Ref Format (422)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/by-ref/$bad-ref",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "by-ref",
+                "$bad-ref"
+              ]
+            },
+            "description": "Invalid identifier characters in path return `422 INVALID_CLIENT_DOC_REF`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Error code is INVALID_CLIENT_DOC_REF', () => {",
+                  "  pm.expect(pm.response.json().error_code).to.eql('INVALID_CLIENT_DOC_REF');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 Lookup by Ref \u2014 Missing X-User-Id (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/documents/by-ref/{{crosswalkRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "by-ref",
+                "{{crosswalkRef}}"
+              ]
+            },
+            "description": "Missing `X-User-Id` header returns `401 MISSING_CALLER_IDENTITY`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. List User Documents (GET -users-{user_id}-documents)",
+      "item": [
+        {
+          "name": "6.1 List Default \u2014 Newest First (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userAlice}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userAlice}}",
+                "documents"
+              ]
+            },
+            "description": "Defaults to `page=1&page_size=20` sorted newest first `(created_at DESC, _id DESC)`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Returns items & pagination metadata', () => {",
+                  "  pm.expect(b.items).to.be.an('array');",
+                  "  pm.expect(b.pagination).to.have.all.keys('page', 'page_size', 'total_items', 'total_pages');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 List Paginated \u2014 page=1&page_size=2 (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userAlice}}/documents?page=1&page_size=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userAlice}}",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "2"
+                }
+              ]
+            },
+            "description": "Explicit pagination slice (`page=1&page_size=2`)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Page size respected', () => {",
+                  "  pm.expect(b.items.length).to.be.at.most(2);",
+                  "  pm.expect(b.pagination.page).to.eql(1);",
+                  "  pm.expect(b.pagination.page_size).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 List Filtered by Status \u2014 status=completed (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userAlice}}/documents?status=completed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userAlice}}",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "completed"
+                }
+              ]
+            },
+            "description": "Filter by `queued`, `processing`, `enriching`, `completed`, or `failed`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test('All items have status=completed', () => {",
+                  "  items.forEach(doc => pm.expect(doc.status).to.eql('completed'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.4 List Empty User \u2014 Zero Documents (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "empty-user-000"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/empty-user-000/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "empty-user-000",
+                "documents"
+              ]
+            },
+            "description": "Owner with zero docs gets `items: []`, `total_items: 0`, `total_pages: 0`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Empty items & zero totals', () => {",
+                  "  pm.expect(b.items).to.eql([]);",
+                  "  pm.expect(b.pagination.total_items).to.eql(0);",
+                  "  pm.expect(b.pagination.total_pages).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.5 List Another User's Documents \u2014 Ownership Blocked (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userBob}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userAlice}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userAlice}}",
+                "documents"
+              ]
+            },
+            "description": "`bob` attempting to list `alice`'s documents gets `404 DOCUMENT_NOT_FOUND`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cross-user list returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.6 List Invalid Query Params \u2014 page=0 & page_size=101 (422)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{userAlice}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userAlice}}/documents?page=0&page_size=101&status=unknown",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userAlice}}",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "page_size",
+                  "value": "101"
+                },
+                {
+                  "key": "status",
+                  "value": "unknown"
+                }
+              ]
+            },
+            "description": "Out-of-bounds `page`/`page_size` and invalid `status` enum return `422 VALIDATION_ERROR`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.7 List Missing X-User-Id (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userAlice}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userAlice}}",
+                "documents"
+              ]
+            },
+            "description": "Missing `X-User-Id` header returns `401 MISSING_CALLER_IDENTITY`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

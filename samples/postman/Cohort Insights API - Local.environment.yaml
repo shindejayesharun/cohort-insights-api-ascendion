@@ -1,0 +1,10 @@
+name: Cohort Insights API - Local
+values:
+  - key: baseUrl
+    value: 'http://localhost:8000'
+  - key: userAlice
+    value: alice
+  - key: userBob
+    value: bob
+  - key: cachedSampleContent
+    value: Enterprise cohort retention climbed 14 percent in Q4 after onboarding workflow automation reduced time-to-value from 11 days to 4 days across mid-market and enterprise accounts.

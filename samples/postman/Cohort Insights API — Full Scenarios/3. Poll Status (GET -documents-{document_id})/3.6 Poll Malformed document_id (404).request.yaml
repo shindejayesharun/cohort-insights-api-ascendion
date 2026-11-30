@@ -1,0 +1,11 @@
+$kind: http-request
+description: Malformed ID also returns `404` instead of `500` or leaking ID format rules.
+url: "{{baseUrl}}/documents/not-an-object-id"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Malformed ObjectId returns 404', () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 6000

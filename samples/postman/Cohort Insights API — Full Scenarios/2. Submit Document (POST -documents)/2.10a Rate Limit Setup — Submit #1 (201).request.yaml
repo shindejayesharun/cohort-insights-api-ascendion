@@ -1,0 +1,22 @@
+$kind: http-request
+description: Resets `rateLimitUser` to a fresh user and fills active slot **1 of 3**. Run **2.10a → 2.10b → 2.10c → 2.10d** within ~15s.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{rateLimitUser}}",
+      "title": "RL Doc 1",
+      "content": "Rate limit slot 1 unique content {{$guid}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('rateLimitUser', 'rl-postman-' + Date.now());
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('Slot 1 accepted (201)', () => pm.response.to.have.status(201));
+    language: text/javascript
+order: 10000

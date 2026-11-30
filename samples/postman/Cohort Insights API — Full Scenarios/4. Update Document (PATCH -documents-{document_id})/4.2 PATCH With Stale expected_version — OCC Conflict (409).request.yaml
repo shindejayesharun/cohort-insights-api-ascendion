@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Send after **4.1** bumped `content_version` to `>= 2`.
+
+  **Expected**: `409 Conflict` with `error_code: "VERSION_CONFLICT"` and `details.current_version`.
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  X-User-Id: "{{userAlice}}"
+body:
+  type: text
+  content: |-
+    {
+      "content": "Conflicting stale update assuming version 1.",
+      "expected_version": 1
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));
+      const b = pm.response.json();
+      pm.test('Error code is VERSION_CONFLICT with current_version', () => {
+        pm.expect(b.error_code).to.eql('VERSION_CONFLICT');
+        pm.expect(b.details.current_version).to.be.above(1);
+      });
+    language: text/javascript
+order: 2000

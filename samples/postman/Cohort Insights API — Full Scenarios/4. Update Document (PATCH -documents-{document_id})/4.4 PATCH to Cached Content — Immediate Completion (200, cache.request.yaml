@@ -1,0 +1,36 @@
+$kind: http-request
+name: 4.4 PATCH to Cached Content — Immediate Completion (200, cache_hit=true)
+description: |-
+  Patches `documentId` to `cachedSampleContent`.
+
+  **Precondition**: `cachedSampleContent` must already be in Redis cache (via `seed_scenarios.py` or a completed run).
+
+  **Key Changes**:
+  - `status: "completed"`, `cache_hit: true`
+  - `provenance.summary_version` & `tags_version` equal the new bumped `content_version`!
+  - Releases active Redis slot if the document was in-flight.
+url: "{{baseUrl}}/documents/{{documentId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  X-User-Id: "{{userAlice}}"
+body:
+  type: text
+  content: |-
+    {
+      "content": "{{cachedSampleContent}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('PATCH cache hit completes immediately with stamped provenance', () => {
+        pm.expect(b.status).to.eql('completed');
+        pm.expect(b.cache_hit).to.eql(true);
+        pm.expect(b.provenance.summary_version).to.eql(b.content_version);
+        pm.expect(b.provenance.tags_version).to.eql(b.content_version);
+        pm.expect(b.provenance.is_result_current).to.eql(true);
+      });
+    language: text/javascript
+order: 4000

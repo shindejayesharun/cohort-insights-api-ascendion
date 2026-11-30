@@ -1,0 +1,24 @@
+$kind: http-request
+description: When `X-User-Id` is sent on `POST` and differs from `body.user_id`, returns `403 USER_IDENTITY_MISMATCH`.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+  X-User-Id: "{{userBob}}"
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{userAlice}}",
+      "title": "Spoof Attempt",
+      "content": "Header user mismatches JSON user_id."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));
+      pm.test('Error code is USER_IDENTITY_MISMATCH', () => {
+        pm.expect(pm.response.json().error_code).to.eql('USER_IDENTITY_MISMATCH');
+      });
+    language: text/javascript
+order: 7000

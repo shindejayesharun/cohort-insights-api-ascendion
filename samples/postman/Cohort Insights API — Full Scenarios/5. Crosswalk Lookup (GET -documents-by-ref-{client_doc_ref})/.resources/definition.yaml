@@ -1,0 +1,4 @@
+$kind: collection
+name: 5. Crosswalk Lookup (GET /documents/by-ref/{client_doc_ref})
+description: Resolves documents by external partner reference using MongoDB partial unique index uq_client_doc_ref (IXSCAN).
+order: 5000

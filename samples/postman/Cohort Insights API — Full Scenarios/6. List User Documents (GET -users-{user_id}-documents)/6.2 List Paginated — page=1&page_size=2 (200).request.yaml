@@ -1,0 +1,21 @@
+$kind: http-request
+description: Explicit pagination slice (`page=1&page_size=2`).
+url: "{{baseUrl}}/users/{{userAlice}}/documents?page=1&page_size=2"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+queryParams:
+  page: "1"
+  page_size: "2"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('Page size respected', () => {
+        pm.expect(b.items.length).to.be.at.most(2);
+        pm.expect(b.pagination.page).to.eql(1);
+        pm.expect(b.pagination.page_size).to.eql(2);
+      });
+    language: text/javascript
+order: 2000

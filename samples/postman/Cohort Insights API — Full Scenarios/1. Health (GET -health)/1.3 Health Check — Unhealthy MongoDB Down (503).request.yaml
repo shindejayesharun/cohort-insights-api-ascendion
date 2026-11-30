@@ -1,0 +1,13 @@
+$kind: http-request
+description: |-
+  **Manual Fault Test**: Run `docker compose stop mongo` before sending.
+
+  **Expected Key Changes**:
+  - HTTP `503 Service Unavailable`
+  - `status` becomes `"unhealthy"`
+  - `dependencies.mongodb.status` becomes `"down"`
+
+  Restore with `docker compose start mongo`.
+url: "{{baseUrl}}/health"
+method: GET
+order: 3000

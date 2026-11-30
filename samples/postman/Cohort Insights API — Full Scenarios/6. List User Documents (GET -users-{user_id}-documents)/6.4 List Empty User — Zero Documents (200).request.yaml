@@ -1,0 +1,18 @@
+$kind: http-request
+description: "Owner with zero docs gets `items: []`, `total_items: 0`, `total_pages: 0`."
+url: "{{baseUrl}}/users/empty-user-000/documents"
+method: GET
+headers:
+  X-User-Id: empty-user-000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('Empty items & zero totals', () => {
+        pm.expect(b.items).to.eql([]);
+        pm.expect(b.pagination.total_items).to.eql(0);
+        pm.expect(b.pagination.total_pages).to.eql(0);
+      });
+    language: text/javascript
+order: 4000

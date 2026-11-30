@@ -1,0 +1,4 @@
+$kind: collection
+name: 4. Update Document (PATCH /documents/{document_id})
+description: Covers in-place version bumps, atomic artifact clearing, optimistic concurrency (409), active-doc PATCH rate-limit exemption, cache hit on PATCH, and error cases.
+order: 4000

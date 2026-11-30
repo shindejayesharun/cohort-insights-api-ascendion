@@ -1,0 +1,15 @@
+$kind: http-request
+description: Invalid identifier characters in path return `422 INVALID_CLIENT_DOC_REF`.
+url: "{{baseUrl}}/documents/by-ref/$bad-ref"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 422', () => pm.response.to.have.status(422));
+      pm.test('Error code is INVALID_CLIENT_DOC_REF', () => {
+        pm.expect(pm.response.json().error_code).to.eql('INVALID_CLIENT_DOC_REF');
+      });
+    language: text/javascript
+order: 4000

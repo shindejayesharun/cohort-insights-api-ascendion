@@ -1,0 +1,22 @@
+$kind: collection
+description: |-
+  Complete Postman v2.1 collection covering every endpoint, HTTP status code, key change, staleness invariant, crosswalk conflict, content cache, rate limit, and ownership scenario for Cohort Insights API.
+
+  ### Recommended Run Order
+  1. Run **1.1 Health Check**
+  2. Run **2.1 Submit Fresh Document** (auto-saves `documentId`)
+  3. Run **3.1 Poll Owned Document** immediately, after ~15s (`enriching`), and after ~30s (`completed`)
+  4. Run **2.2 Submit With Crosswalk Ref** (auto-saves `crosswalkRef` & `crosswalkDocId`) followed by **2.4**, **2.5**, **2.6**, and **5.1**
+  5. Run **4.1 PATCH In Place** followed by **4.2 OCC 409**
+  6. Run **2.10a..d** to observe `429 RATE_LIMIT_EXCEEDED`
+
+  Tip: Run `python samples/seed_scenarios.py` first if you want `cachedSampleContent` pre-warmed in Redis for **2.3** and **4.4**.
+variables:
+  baseUrl: http://localhost:8000
+  userAlice: alice
+  userBob: bob
+  documentId: ""
+  crosswalkRef: postman-cms-ref-001
+  crosswalkDocId: ""
+  rateLimitUser: rate-user-postman
+  cachedSampleContent: Enterprise cohort retention climbed 14 percent in Q4 after onboarding workflow automation reduced time-to-value from 11 days to 4 days across mid-market and enterprise accounts.

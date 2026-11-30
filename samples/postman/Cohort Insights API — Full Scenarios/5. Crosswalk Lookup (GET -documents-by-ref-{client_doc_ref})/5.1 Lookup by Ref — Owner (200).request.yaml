@@ -1,0 +1,17 @@
+$kind: http-request
+description: Resolves via `uq_client_doc_ref` index (`IXSCAN`). Run **2.2** first so `crosswalkRef` exists.
+url: "{{baseUrl}}/documents/by-ref/{{crosswalkRef}}"
+method: GET
+headers:
+  X-User-Id: "{{userAlice}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('Matches crosswalkRef and crosswalkDocId', () => {
+        pm.expect(b.client_doc_ref).to.eql(pm.collectionVariables.get('crosswalkRef'));
+        pm.expect(b.document_id).to.eql(pm.collectionVariables.get('crosswalkDocId'));
+      });
+    language: text/javascript
+order: 1000

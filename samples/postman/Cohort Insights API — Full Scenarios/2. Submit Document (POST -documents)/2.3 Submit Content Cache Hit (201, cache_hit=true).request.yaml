@@ -1,0 +1,34 @@
+$kind: http-request
+description: |-
+  Submits `cachedSampleContent` with extra leading/trailing spaces under `bob`.
+
+  **Precondition**: Run `python samples/seed_scenarios.py` once (or wait for any document with `cachedSampleContent` to reach `completed`).
+
+  **Key Changes**:
+  - Gets a **new** `document_id` (no `client_doc_ref` provided).
+  - `status: "completed"` immediately (skips 15–35s worker pipeline).
+  - `cache_hit: true`, `idempotent_replay: false`.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{userBob}}",
+      "title": "Bob Duplicate Copy With Extra Whitespace",
+      "content": "  {{cachedSampleContent}}  "
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Cache hit completes immediately', () => {
+        pm.expect(body.status).to.eql('completed');
+        pm.expect(body.cache_hit).to.eql(true);
+        pm.expect(body.idempotent_replay).to.eql(false);
+      });
+    language: text/javascript
+order: 3000

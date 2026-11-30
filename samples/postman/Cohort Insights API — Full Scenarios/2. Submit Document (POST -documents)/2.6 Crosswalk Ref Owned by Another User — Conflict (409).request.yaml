@@ -1,0 +1,29 @@
+$kind: http-request
+description: |-
+  Different user (`bob`) submitting `alice`'s `client_doc_ref`.
+
+  **Expected**: `409 Conflict` without disclosing `alice`'s `document_id` or content.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{userBob}}",
+      "title": "Bob Trying Alice Ref",
+      "content": "Weekly active cohorts using automated tag enrichment showed 2.3x higher expansion.",
+      "client_doc_ref": "{{crosswalkRef}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));
+      const body = pm.response.json();
+      pm.test('Does not leak alice document_id', () => {
+        pm.expect(body.error_code).to.eql('CLIENT_DOC_REF_CONFLICT');
+        pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('crosswalkDocId'));
+      });
+    language: text/javascript
+order: 6000

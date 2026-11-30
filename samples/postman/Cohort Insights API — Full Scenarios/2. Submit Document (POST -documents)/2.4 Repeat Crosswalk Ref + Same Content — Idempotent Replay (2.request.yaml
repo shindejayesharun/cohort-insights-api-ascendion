@@ -1,0 +1,33 @@
+$kind: http-request
+name: 2.4 Repeat Crosswalk Ref + Same Content — Idempotent Replay (200)
+description: |-
+  Re-sends the exact same `user_id`, `client_doc_ref`, and `content` from **2.2**.
+
+  **Key Changes**:
+  - HTTP status changes from `201` to **`200 OK`**.
+  - Returns the **exact same `document_id`**.
+  - `idempotent_replay` changes to **`true`**.
+url: "{{baseUrl}}/documents"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "user_id": "{{userAlice}}",
+      "title": "Partner CMS Feature Brief",
+      "content": "Weekly active cohorts using automated tag enrichment showed 2.3x higher expansion.",
+      "client_doc_ref": "{{crosswalkRef}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Returns same document_id with idempotent_replay=true', () => {
+        pm.expect(body.document_id).to.eql(pm.collectionVariables.get('crosswalkDocId'));
+        pm.expect(body.idempotent_replay).to.eql(true);
+      });
+    language: text/javascript
+order: 4000
